@@ -170,7 +170,7 @@
   localDialog=Boolean(document.querySelector('dialog[open]:not([data-app-navigation-dialog])'));
   localBusy=Boolean(document.querySelector('form[data-busy],form[aria-busy="true"]'));
   const active=document.activeElement,editable=active?.matches?.('input,textarea,select,[contenteditable="true"]')||hub&&active?.tagName==='IFRAME';
-  const keyboard=Boolean(editable&&window.visualViewport&&window.visualViewport.height<innerHeight*.75);
+  const keyboard=Boolean(editable&&window.visualViewport&&Math.abs(window.visualViewport.scale-1)<.01&&window.visualViewport.height<innerHeight*.75);
   document.documentElement.classList.toggle('navigation-keyboard',keyboard);
   if(framed){postState();processCommands();}render();
  }

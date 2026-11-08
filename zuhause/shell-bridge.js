@@ -9,16 +9,18 @@
  let active=window.frameElement?.dataset.homeActive!=='false';
  Object.defineProperty(window,'unserZuhauseHidden',{get:()=>!active,configurable:false});
  window.addEventListener('message',event=>{
-  if(event.source!==window.parent||event.origin!==location.origin||event.data?.type!=='UNSER_ZUHAUSE_VISIBILITY'||typeof event.data.active!=='boolean')return;
-  if(active===event.data.active)return;active=event.data.active;
-  document.dispatchEvent(new Event('visibilitychange'));
- });
- let resizeFrame;
- window.addEventListener('resize',()=>{
-  cancelAnimationFrame(resizeFrame);resizeFrame=requestAnimationFrame(()=>{
-   const field=document.activeElement;
-   if(active&&field?.matches('input,textarea,select'))field.scrollIntoView({block:'nearest',inline:'nearest',behavior:'auto'});
-  });
+  if(event.source!==window.parent||event.origin!==location.origin)return;
+  if(event.data?.type==='UNSER_ZUHAUSE_VISIBILITY'&&typeof event.data.active==='boolean'){
+   if(active===event.data.active)return;active=event.data.active;
+   document.dispatchEvent(new Event('visibilitychange'));
+  }else if(event.data?.type==='UNSER_ZUHAUSE_KEYBOARD_OPEN'&&active){
+   requestAnimationFrame(()=>{
+    const field=document.activeElement;
+    if(!active||!field?.matches('input,textarea,select,[contenteditable="true"]'))return;
+    const rect=field.getBoundingClientRect();
+    if(rect.top<0||rect.bottom>innerHeight)field.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});
+   });
+  }
  });
  const destinations={'/garten/':'garten','/rezepte/':'rezepte','/abnehmen/':'abnehmen','/abnehmen/zuhause/':'home'};
  const documents={'/garten/read.html':'garden','/garten/read.txt':'garden','/rezepte/read.html':'recipes','/rezepte/Read.txt':'recipes','/abnehmen/read.html':'progress','/abnehmen/read.txt':'progress','/abnehmen/zuhause/read.html':'general','/abnehmen/zuhause/read.txt':'general','/garten/impressum.html':'legal','/rezepte/impressum.html':'legal','/abnehmen/impressum.html':'legal','/abnehmen/zuhause/impressum.html':'legal'};

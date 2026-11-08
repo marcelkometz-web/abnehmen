@@ -25,6 +25,7 @@ npm run test:garden
 npm run test:recipes
 npm run test:hub-ai
 npm run test:hub-lazy
+npm run test:hub-scroll
 AUDIT_ENGINE=webkit npm run test:public
 AUDIT_ENGINE=firefox npm run test:public
 ```
@@ -41,6 +42,9 @@ Ein bereits installiertes Chromium kann über `APP_AUDIT_CHROMIUM_PATH` ausgewä
 - `garden-audit.mjs`: Gartenansichten, Formular- und Versionsfehler, ICS-Download, Erntefoto-/Sitzungsrennen und mobile Darstellung.
 - `recipe-regression.mjs` und `recipe-egg-regression.mjs`: Rezeptkarten und private Bilder, Portionsänderungen, Einkauf, Seitenwechsel, späte Antworten sowie Eier-Timer ohne fehlende Schriftdatei.
 - `hub-ai-session-browser.mjs` und `hub-ai-management-browser.mjs`: zentrale KI-Zugänge, Sitzungsbindung, Dialogwechsel und verspätete Antworten.
+- `hub-scroll-regression.mjs`: feste Leisten beim Scrollen, vollständig erreichbarer Footer, gesperrter Dialoghintergrund, fünf Bildschirmgrößen, alle drei eingebundenen Apps, Rückkehr an den Seitenanfang, Querformat, simulierte Änderungen des VisualViewport (Browserleiste/Tastatur/Zoom) und Erhalt der Scrollposition trotz zuvor fokussiertem Feld. Diese Simulation ersetzt keinen Test auf einem physischen iPhone.
 - `hub-lazy-regression.mjs`: verzögertes Laden der gemeinsamen Sicherung: nach Appwechsel oder neu geöffnetem Dialog kein unerwartetes Fenster; normaler Start bleibt möglich.
 
 Native Betriebssystemdialoge, E-Mail-Zustellung, echte Kameraaufnahmen, externe soziale Veröffentlichungen, reale Anbieterantworten und physische Geräte sind damit nicht vollständig geprüft. Erfolgreiche Browserläufe sind keine Garantie für Fehlerfreiheit unter allen denkbaren Bedingungen.
+
+Bei WebKit 27.2 kann bereits ein natives `<select>` ohne Attribute eine `style-src-attr`-Meldung erzeugen. Der Scrolltest zählt diese bekannten Meldungen im Tagebuch separat als `nativeSelectCspReports`; alle anderen CSP-Meldungen bleiben Testfehler. Die Produktions-CSP wird nicht gelockert. Screenshots entstehen nach der CSP-Prüfung, da das Testwerkzeug in WebKit selbst eine temporäre Style-Meldung auslösen kann.

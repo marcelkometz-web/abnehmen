@@ -66,12 +66,26 @@ window.addEventListener('pageshow',()=>{updateDate();updateInstalled();});
 let viewportFrame;
 function updateViewport(){
  cancelAnimationFrame(viewportFrame);viewportFrame=requestAnimationFrame(()=>{
-  const height=window.visualViewport?.height||innerHeight;
-  document.documentElement.style.setProperty('--app-viewport',height+'px');
-  document.documentElement.classList.toggle('keyboard-open',height<innerHeight*.75&&document.activeElement?.tagName==='IFRAME');
+  const viewport=window.visualViewport,root=document.documentElement;
+  // Pinch zoom changes the visible area, not the app's layout. Keep its size
+  // until zoom returns to normal so content does not collapse while magnified.
+  if(viewport&&Math.abs(viewport.scale-1)>.01)return;
+  const height=viewport?.height||innerHeight;
+  root.style.setProperty('--app-viewport',height+'px');
+  root.style.setProperty('--app-viewport-top',(viewport?.offsetTop||0)+'px');
+  const frame=document.activeElement?.tagName==='IFRAME'?document.activeElement:null;
+  let field;try{field=frame?.contentDocument?.activeElement;}catch{}
+  const keyboard=Boolean(height<innerHeight*.75&&field?.matches('input,textarea,select,[contenteditable="true"]'));
+  const opening=keyboard&&!root.classList.contains('keyboard-open');
+  root.classList.toggle('keyboard-open',keyboard);
+  // Reveal an input once when the keyboard opens. Ordinary viewport resizes
+  // must preserve the user's chosen scroll position inside the app.
+  if(opening)frame.contentWindow?.postMessage({type:'UNSER_ZUHAUSE_KEYBOARD_OPEN'},location.origin);
  });
 }
-window.visualViewport?.addEventListener('resize',updateViewport);window.addEventListener('resize',updateViewport);updateViewport();
+window.visualViewport?.addEventListener('resize',updateViewport);
+window.visualViewport?.addEventListener('scroll',updateViewport);
+window.addEventListener('resize',updateViewport);updateViewport();
 updateDate();updateInstalled();
 
 // One outer app, with exactly three allowlisted first-party areas. Keeping each
@@ -94,14 +108,14 @@ function openArea(key,{historyEntry=true}={}){
   let frame=frames.get(key);
   if(!frame){
    frame=document.createElement('iframe');frame.className='app-frame';frame.title=areas[key].title;frame.name='unser-zuhause-'+key;frame.dataset.homeActive='true';frame.referrerPolicy='no-referrer';frame.allow='camera; microphone; clipboard-write; web-share';
-   frame.src=areas[key].path+'?zuhause=1&v=20261031';
+   frame.src=areas[key].path+'?zuhause=1&v=20261108-scroll';
    frame.addEventListener('load',()=>{frame.dataset.loaded='true';frame.contentWindow.postMessage({type:'UNSER_ZUHAUSE_VISIBILITY',active:activeArea===key},location.origin);if(activeArea===key)byId('frame-loading').hidden=true;});
    frames.set(key,frame);byId('frame-host').append(frame);
   }
   frame.hidden=false;frame.inert=false;frame.setAttribute('aria-hidden','false');byId('frame-loading').hidden=frame.dataset.loaded==='true';
  }
  if(historyEntry&&location.hash!=='#'+key)history.pushState(null,'','#'+key);
- if(home)window.scrollTo({top:0,behavior:'instant'});
+ if(home)byId('main').scrollTo({top:0,behavior:'instant'});
  window.appNavigation?.area(key);
  return true;
 }
