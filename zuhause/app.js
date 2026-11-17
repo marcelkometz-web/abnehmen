@@ -108,7 +108,7 @@ function openArea(key,{historyEntry=true}={}){
   let frame=frames.get(key);
   if(!frame){
    frame=document.createElement('iframe');frame.className='app-frame';frame.title=areas[key].title;frame.name='unser-zuhause-'+key;frame.dataset.homeActive='true';frame.referrerPolicy='no-referrer';frame.allow='camera; microphone; clipboard-write; web-share';
-   frame.src=areas[key].path+'?zuhause=1&v=20261108-scroll';
+   frame.src=areas[key].path+'?zuhause=1&v=20261117-logout';
    frame.addEventListener('load',()=>{frame.dataset.loaded='true';frame.contentWindow.postMessage({type:'UNSER_ZUHAUSE_VISIBILITY',active:activeArea===key},location.origin);if(activeArea===key)byId('frame-loading').hidden=true;});
    frames.set(key,frame);byId('frame-host').append(frame);
   }

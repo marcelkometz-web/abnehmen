@@ -37,12 +37,12 @@
  if(!ownApp)return;
  const timeline=createHistory(),frameStates=new Map(),frameEverReady=new Set(),pendingRequests=new Map(),queuedCommands=new Map(),completedCommands=new Map();
  let adapter=null,activeApp=ownApp,ownState={app:ownApp,page:DEFAULTS[ownApp],ready:hub,busy:false,dialog:false},hasBeenReady=hub;
- let requestCounter=0,processingCommand=false,activeCommand=null,replaying=false,replayTarget=null,toolbar,backButton,homeButton,forwardButton,historyButton,historyDialog,historyList,status,observerFrame,localDialog=false,localBusy=false,lastSent='';
+ let requestCounter=0,processingCommand=false,activeCommand=null,replaying=false,replayTarget=null,toolbar,backButton,homeButton,forwardButton,historyButton,logoutButton,historyDialog,historyList,status,observerFrame,localDialog=false,localBusy=false,lastSent='';
  timeline.reset({app:ownApp,page:DEFAULTS[ownApp]});
  const frameFor=app=>[...document.querySelectorAll('#frame-host iframe')].find(frame=>frame.name==='unser-zuhause-'+app);
  const currentRoute=()=>hub?(activeApp==='home'?{app:'home',page:'home'}:{app:activeApp,page:frameStates.get(activeApp)?.page||DEFAULTS[activeApp]}):{app:ownApp,page:ownState.page};
  const activeState=()=>hub&&activeApp!=='home'?(frameStates.get(activeApp)||{ready:false,busy:false,dialog:false}):ownState;
- const blocked=()=>replaying||localBusy||activeState().busy;
+ const blocked=()=>replaying||localBusy||activeState().busy||Boolean(window.ramonaSessionActions?.pending);
  function announce(message){if(status){status.textContent=message;status.hidden=!message;}}
  function postState(force=false){
   if(!framed)return;
@@ -155,6 +155,7 @@
   const keyboard=document.documentElement.classList.contains('navigation-keyboard');
   toolbar.hidden=Boolean(localDialog||activeState().dialog||historyDialog?.open||keyboard);
   backButton.disabled=busy||snapshot.cursor<=0;forwardButton.disabled=busy||snapshot.cursor<0||snapshot.cursor>=snapshot.entries.length-1;
+  logoutButton.hidden=!window.ramonaSessionActions?.hasSession();logoutButton.disabled=busy;
   const home={app:hub?'home':ownApp,page:DEFAULTS[hub?'home':ownApp]};homeButton.disabled=busy||same(currentRoute(),home);historyButton.disabled=busy||snapshot.entries.length<2;
   backButton.title=snapshot.cursor>0?'Zurück zu '+ROUTES[snapshot.entries[snapshot.cursor-1].app][snapshot.entries[snapshot.cursor-1].page]:'Keine vorherige App-Seite';
   forwardButton.title=snapshot.cursor>=0&&snapshot.cursor<snapshot.entries.length-1?'Vorwärts zu '+ROUTES[snapshot.entries[snapshot.cursor+1].app][snapshot.entries[snapshot.cursor+1].page]:'Keine nächste App-Seite';
@@ -180,9 +181,10 @@
    document.documentElement.classList.add('has-floating-navigation');document.documentElement.dataset.navigationHost=hub?'hub':'standalone';
    toolbar=element('nav',undefined,'app-floating-navigation');toolbar.id='app-floating-navigation';toolbar.setAttribute('aria-label','Schnelle Seitennavigation');
    backButton=makeButton('app-nav-back','←','Zurück');homeButton=makeButton('app-nav-home','⌂','Start');forwardButton=makeButton('app-nav-forward','→','Vorwärts');historyButton=makeButton('app-nav-history','☷','Verlauf');
+   logoutButton=makeButton('app-nav-logout','⇥','Abmelden');logoutButton.title='Aus allen Apps in diesem Browser abmelden';logoutButton.setAttribute('aria-label',logoutButton.title);logoutButton.addEventListener('click',()=>window.ramonaSessionActions?.logout());
    homeButton.setAttribute('aria-label',hub?'Gemeinsame Startseite öffnen':'Startseite dieser App öffnen');historyButton.setAttribute('aria-label','Seitenverlauf öffnen und mehrere Seiten überspringen');
    backButton.addEventListener('click',()=>{const snapshot=timeline.snapshot(),index=snapshot.cursor-1;navigate(timeline.get(index),index);});forwardButton.addEventListener('click',()=>{const snapshot=timeline.snapshot(),index=snapshot.cursor+1;navigate(timeline.get(index),index);});
-   homeButton.addEventListener('click',()=>navigate({app:hub?'home':ownApp,page:DEFAULTS[hub?'home':ownApp]}));historyButton.addEventListener('click',openHistory);toolbar.append(backButton,homeButton,forwardButton,historyButton);
+   homeButton.addEventListener('click',()=>navigate({app:hub?'home':ownApp,page:DEFAULTS[hub?'home':ownApp]}));historyButton.addEventListener('click',openHistory);toolbar.append(backButton,homeButton,forwardButton,historyButton,logoutButton);
    status=element('p',undefined,'app-navigation-status');status.id='app-navigation-status';status.setAttribute('role','status');status.setAttribute('aria-live','polite');status.hidden=true;
    historyDialog=element('dialog',undefined,'app-navigation-history');historyDialog.id='app-navigation-history';historyDialog.dataset.appNavigationDialog='true';historyDialog.setAttribute('aria-labelledby','app-nav-history-title');
    const header=element('div',undefined,'app-nav-history-header'),title=element('h2','Deine besuchten Seiten');title.id='app-nav-history-title';const close=element('button','Schließen','app-nav-close');close.id='app-nav-close-history';close.type='button';close.addEventListener('click',()=>historyDialog.close());header.append(title,close);
@@ -193,5 +195,6 @@
   document.addEventListener('focusin',scheduleDOMState);document.addEventListener('focusout',scheduleDOMState);window.visualViewport?.addEventListener('resize',scheduleDOMState);window.addEventListener('resize',scheduleDOMState);updateDOMState();
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});else mount();
+ window.addEventListener('ramona-session-state',render);
  window.addEventListener('pagehide',()=>{if(historyDialog?.open)historyDialog.close();});
 })();

@@ -398,10 +398,15 @@ async function lockDiary(text = 'Nach 10 Minuten ohne Bedienung wurdest du abgem
   user = null;
  $('denied-panel').hidden = true;
   $('login-panel').hidden = false; $('logout').hidden = true;
-  try { await client.auth.signOut({ scope: 'local' }); }
+  try { const result=await sharedAuth.signOut();fail(result.error); }
   finally { message(text); }
 }
 function bindAdditionalFeatures() {
+  for(const id of ['training-form','cycle-form','import-chat-form','ai-form']){
+    const form=$(id);
+    for(const event of ['input','change'])form.addEventListener(event,()=>{form.dataset.dirty='true';});
+    form.addEventListener('reset',()=>{delete form.dataset.dirty;});
+  }
   $('previous-month').addEventListener('click', () => { visibleMonth = shiftMonth(visibleMonth, -1); renderCalendar(); });
   $('next-month').addEventListener('click', () => { visibleMonth = shiftMonth(visibleMonth, 1); renderCalendar(); });
   $('calendar-month').addEventListener('change', event => { try { monthGrid(event.target.value); visibleMonth = event.target.value; renderCalendar(); } catch (error) { message(error.message, true); } });
@@ -485,6 +490,7 @@ function bindAdditionalFeatures() {
   });
 }
 async function sessionChanged(session) {
+  if(window.ramonaSessionActions?.leaving)return;
   if(user&&user.id!==session?.user?.id)window.appNavigation?.reset();
   // Auth broadcasts from another area must not consume a paused private draft.
   if(pausedDraft&&user?.id===session?.user?.id&&(document.hidden||window.unserZuhauseHidden===true)&&!recoveryPending&&!sharedAuth?.isRecovering(session)){user=session.user;return;}
@@ -622,14 +628,22 @@ async function start() {
   recoveryPending=linkState.requested;
   client = createClient(config.supabaseUrl, config.supabasePublishableKey, {
     auth: { storageKey: sharedAuth.storageKey, storage: sharedAuth.storage, flowType:'pkce', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
-    global: { fetch: (input, init) => fetch(input, { ...init, cache: 'no-store' }) }
+    global: { fetch: (input, init) => fetch(input, { ...init, cache: 'no-store', signal:init?.signal||(/\/auth\/v1\/logout(?:\?|$)/.test(String(input?.url??input))?AbortSignal.timeout(12000):undefined) }) }
   });
   sharedAuth.bind(client);
+  window.ramonaSessionActions?.register({
+    isSignedIn:()=>Boolean(user),
+    isBusy:()=>Boolean(document.querySelector('form[data-busy]')),
+    hasDrafts:()=>Object.values(pausedDraft?.forms||{}).some(record=>record.dirty||record.busy),
+    dispose:()=>{++epoch;pausedDraft=null;user=null;clearPrivate();resetForms();},
+    signOut:options=>sharedAuth.signOut(options)
+  });
   client.auth.onAuthStateChange((_event, session) => {
     if(_event==='PASSWORD_RECOVERY')recoveryPending=true;
     if(_event==='SIGNED_OUT')recoveryPending=false;
     // Leave the SDK's auth lock before making further API requests.
     setTimeout(() => {
+      if(window.ramonaSessionActions?.leaving)return;
       // A token refresh must preserve an in-progress check-in and its scroll.
       if (session && user?.id === session.user.id && diaryId && !$('dashboard').hidden && !recoveryPending && !sharedAuth.isRecovering(session)) {
         user = session.user;
@@ -684,7 +698,7 @@ async function start() {
       message('Wochenstand vom '+dateLabel(String(data.get('recorded_on')))+' gespeichert'+(result?.photo_count?' · '+result.photo_count+' Fotos':'')+'.');
     }finally{for(const control of controls)control.disabled=false;button.textContent=label;}
   });
-  $('logout').addEventListener('click', () => busy($('logout'), () => lockDiary('Du bist abgemeldet.')));
+  $('logout').addEventListener('click', () => window.ramonaSessionActions?window.ramonaSessionActions.logout():busy($('logout'), () => lockDiary('Du bist abgemeldet.')));
   $('more-photos').addEventListener('click', appendPhotos);
   $('close-photo').addEventListener('click', () => $('photo-dialog').close());
   $('photo-dialog').addEventListener('close', () => $('large-photo').removeAttribute('src'));

@@ -13,6 +13,7 @@
     "test:hub-lazy": "node hub-lazy-regression.mjs",
     "test:recipes": "node recipe-regression.mjs && node recipe-egg-regression.mjs",
     "test:public-controls": "node public-controls.mjs",
-    "test:hub-scroll": "node hub-scroll-regression.mjs"
+    "test:hub-scroll": "node hub-scroll-regression.mjs",
+    "test:logout": "node logout-regression.mjs"
   }
 }

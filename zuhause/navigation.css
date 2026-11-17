@@ -24,3 +24,11 @@ html.has-floating-navigation[data-navigation-host=standalone]{scroll-padding-bot
 html.has-floating-navigation[data-navigation-host=standalone] .main-content{padding-bottom:max(155px,calc(var(--app-navigation-dock,0px) + 84px + env(safe-area-inset-bottom)));scroll-padding-bottom:calc(var(--app-navigation-dock,0px) + 84px + env(safe-area-inset-bottom))}
 html.has-floating-navigation[data-navigation-host=standalone] .notifications{bottom:calc(var(--app-navigation-dock,0px) + 76px + env(safe-area-inset-bottom))}
 @media(max-width:600px){html.has-floating-navigation[data-navigation-host=standalone].navigation-has-bottom-menu .floating-refresh{left:max(12px,env(safe-area-inset-left));right:auto;bottom:calc(var(--app-navigation-dock) + 12px)}}
+
+/* Logout stays in the existing control row, including on small touch screens. */
+html.has-session-logout .app-floating-navigation{grid-template-columns:repeat(4,44px) 54px;width:248px}
+.app-floating-navigation #app-nav-logout[hidden]{display:none!important}
+.app-floating-navigation #app-nav-logout{width:54px;color:var(--theme-accent,var(--accent,#526b54));border-left:1px solid var(--theme-line,var(--line,#d6ddcf));border-radius:0 11px 11px 0}
+.app-floating-navigation #app-nav-logout .app-nav-label{white-space:nowrap}
+@media(min-width:701px){html.has-session-logout.has-floating-navigation[data-navigation-host=hub] .shell-nav{width:min(564px,calc(100% - 296px - env(safe-area-inset-left) - env(safe-area-inset-right)));max-width:564px}}
+.session-logged-out{max-width:540px;margin:10vh auto;padding:24px;font:400 16px/1.7 system-ui;text-align:center}

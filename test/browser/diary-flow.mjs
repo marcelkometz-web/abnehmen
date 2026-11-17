@@ -13,10 +13,11 @@ const state={revision:1,weights:[],training:[],cycles:[],prefs:{birth_year:1986,
 let releaseAI,releaseProfile,releaseCycle;
 const f=await fixture(browser,{init:()=>{
  const key='sb-wwybkswpyoyowciumxda-auth-token',uid='11111111-1111-4111-8111-111111111111';
+ if(localStorage.getItem('__diary_test_seeded'))return;
  const encode=value=>btoa(JSON.stringify(value)).replaceAll('=','').replaceAll('+','-').replaceAll('/','_');
  const jwt=encode({alg:'HS256',typ:'JWT'})+'.'+encode({sub:uid,role:'authenticated',aud:'authenticated',exp:Math.floor(Date.now()/1000)+3600,session_id:'22222222-2222-4222-8222-222222222222'})+'.synthetic';
  localStorage.setItem(key,JSON.stringify({access_token:jwt,refresh_token:'synthetic-refresh',token_type:'bearer',expires_in:3600,expires_at:Math.floor(Date.now()/1000)+3600,user:{id:uid,email:'audit@example.invalid',aud:'authenticated',role:'authenticated',app_metadata:{provider:'email'},user_metadata:{}}}));
- localStorage.setItem(key+':activity',String(Date.now()));localStorage.setItem(key+':shared-v1','1');
+ localStorage.setItem(key+':activity',String(Date.now()));localStorage.setItem(key+':shared-v1','1');localStorage.setItem('__diary_test_seeded','1');
 },route:async(route,url,req)=>{
  if(process.env.TEST_BASELINE&&url.origin===ORIGIN&&url.pathname==='/abnehmen/app.js'){await route.fulfill({contentType:'text/javascript',body:await readFile(process.env.DIARY_BASELINE_BUNDLE||'/tmp/app-audit-20261102/diary-baseline.js')});return true;}
  if(!url.hostname.endsWith('.supabase.co'))return false;
@@ -112,6 +113,7 @@ try{
   results.push('Ten private pages accessible at '+viewport.width+'x'+viewport.height);
  }
  await page.setViewportSize({width:390,height:844});await go('checkin');await page.screenshot({path:path.join(reportDir,'diary-audit-'+engine+'-2026-11-02.png')});
+ page.once('dialog',dialog=>dialog.accept());
  await page.locator('#logout').click();await page.locator('#login-panel').waitFor({state:'visible'});assert.equal(await page.locator('#checkin-form [name=weight_kg]').inputValue(),'');assert.equal(await page.locator('#ai-form textarea').inputValue(),'');assert.equal(await page.locator('#training-history').innerText(),'');
  results.push('Logout clears diary values, private training history and chat draft');
  assert.deepEqual(f.missing,[]);assert.deepEqual(f.pageErrors,[]);
