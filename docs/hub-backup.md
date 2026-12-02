@@ -57,7 +57,7 @@ Jede Grenze besitzt einen sichtbaren Abbruch. Es werden keine Daten heimlich gek
 
 ## Implementierung und Prüfungen
 
-Die neuen Module liegen unter `zuhause/src/hub-backup*.mjs`; Root erzeugt daraus das ausgelieferte `zuhause/hub-backup.js`. Das öffentliche Modul enthält ausschließlich die vorhandenen Publishable-Schlüssel und keine Servergeheimnisse. Die neuen Garden-Funktionen sind in `docs/hub-backup-garden-schema.sql` beschrieben; sie arbeiten als `SECURITY INVOKER` unter den bestehenden Spaltenrechten und RLS. Vor dem Snapshotvergleich sperrt die Wiederherstellung die betroffenen Tabellen gegen konkurrierende Schreibvorgänge, ohne neue Tabellen-Schreibrechte zu vergeben.
+Die neuen Module liegen unter `zuhause/src/hub-backup*.mjs`; Root erzeugt daraus das ausgelieferte `zuhause/hub-backup.js`. Das öffentliche Modul enthält ausschließlich die vorhandenen Publishable-Schlüssel und keine Servergeheimnisse. Die neuen Garden-Funktionen sind in [der Garten-Backup-Migration](../supabase/migrations/20261101030236_hub_garden_backup_restore.sql) beschrieben; sie arbeiten als `SECURITY INVOKER` unter den bestehenden Spaltenrechten und RLS. Vor dem Snapshotvergleich sperrt die Wiederherstellung die betroffenen Tabellen gegen konkurrierende Schreibvorgänge, ohne neue Tabellen-Schreibrechte zu vergeben.
 
 `zuhause/test/hub-backup.test.mjs` prüft die echte gemeinsame Verschlüsselungsrunde einschließlich tatsächlicher Bildbytes, fehlende Dateien, manipulierte Formate/Prüfsummen, numerische Fehleingaben, Pfad-/Kennungs-/Referenzprüfungen, additive Zuordnung, geschlossene Themen, Mehrfacheinkaufsnotizen, lokale Anmelderegeln und einen abgebrochenen Bild-Upload mit anschließendem Wiederholen.
 
