@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import {readFile,writeFile} from 'node:fs/promises';
-import {launch,fixture,ORIGIN,geometry} from './browser-helper.mjs';
+import {readFile} from 'node:fs/promises';
+import {launch,fixture,ORIGIN,geometry,writeReport} from './browser-helper.mjs';
 const engine=process.env.AUDIT_ENGINE||'chromium',browser=await launch(engine);
 const pixel=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+y5a8AAAAASUVORK5CYII=','base64');
 const recipe={id:1,revision:0,title:'Audit-Hähnchen mit Brokkoli',category:'["mittag","abend","highprotein","kalorienbewusst"]',emoji:'🥦',ingredients:'Hähnchen Brokkoli',zutaten_liste:'• 100 g Hähnchenbrust\n• 200 g Brokkoli\n• Salz nach Geschmack',kcal:280,prot:35,kh:12,sugar:3,fat:8,sat_fat:1,fiber:5,salt:.3,tipps:'',prep:'Gut durchgaren.',image_url:'recipes/photo.jpg',has_side:false};
@@ -34,5 +34,7 @@ try{
  holdBoots=true;await page.evaluate(()=>fixture.setUser('user-c'));await wait(()=>bootPending.length===1);await page.evaluate(()=>fixture.setUser('user-d'));await wait(()=>bootPending.length===2);await bootPending.shift()();await new Promise(r=>setTimeout(r,50));const boots=calls.filter(x=>x.action==='boot').length;await page.evaluate(()=>fixture.render());await new Promise(r=>setTimeout(r,50));assert.equal(calls.filter(x=>x.action==='boot').length,boots);await bootPending.shift()();holdBoots=false;await page.locator('.plant-visual img').waitFor();
  const layouts=[];for(const viewport of [{width:320,height:568},{width:390,height:844},{width:844,height:390},{width:1280,height:900}]){await page.setViewportSize(viewport);await page.locator('.card-title').click();const g=await geometry(page);assert.ok(g.bodyWidth<=viewport.width+1);const rect=await page.locator('#dialog').boundingBox();assert.ok(rect.x>=-1&&rect.x+rect.width<=viewport.width+1);layouts.push({viewport,bodyWidth:g.bodyWidth,dialog:rect});await page.getByRole('button',{name:'Schließen',exact:true}).click();}
  assert.deepEqual(await page.evaluate(()=>__audit.errors),[]);assert.deepEqual(await page.evaluate(()=>__audit.rejections),[]);
- const result={engine,checks:['cached images survive detail/portion/list rerender','one picture fetch for repeated renders','1.5 servings and WhatsApp agree','double shopping click saved once','tips save fields survive disabled controls','failed checkbox save rolls back UI','successful checkbox save persists','logout rejects late private image','old login boot cannot release new loading gate','320/390/844/1280 dialog geometry'],layouts,calls:calls.map(x=>x.action),pageErrors:f.pageErrors,missing:f.missing};await writeFile(`/workspace/reports/recipe-regression-${engine}-2026-11-02.json`,JSON.stringify(result,null,2));console.log(JSON.stringify(result));
+ const result={engine,checks:['cached images survive detail/portion/list rerender','one picture fetch for repeated renders','1.5 servings and WhatsApp agree','double shopping click saved once','tips save fields survive disabled controls','failed checkbox save rolls back UI','successful checkbox save persists','logout rejects late private image','old login boot cannot release new loading gate','320/390/844/1280 dialog geometry'],layouts,calls:calls.map(x=>x.action),pageErrors:f.pageErrors,missing:f.missing};
+ await writeReport(`recipe-regression-${engine}-2026-11-02.json`, result);
+ console.log(JSON.stringify(result));
 }finally{await f.close();await browser.close();}

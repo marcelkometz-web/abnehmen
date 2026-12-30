@@ -1,11 +1,16 @@
 import {chromium,firefox,webkit} from 'playwright';
-import {readFile,stat,mkdtemp,mkdir} from 'node:fs/promises';
+import {readFile,stat,mkdtemp,mkdir,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
 export const WORKSPACE=path.resolve(process.env.APP_AUDIT_WORKSPACE||fileURLToPath(new URL('../../../',import.meta.url)));
 export const ORIGIN='https://marcelkometz-web.github.io';
 const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json','.webmanifest':'application/manifest+json','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.ico':'image/x-icon','.txt':'text/plain; charset=utf-8','.woff2':'font/woff2'};
+export async function writeReport(name, result) {
+ const directory = process.env.AUDIT_REPORT_DIR || path.join(WORKSPACE, 'reports');
+ await mkdir(directory, {recursive: true});
+ await writeFile(path.join(directory, name), JSON.stringify(result, null, 2));
+}
 export async function launch(engine=process.env.AUDIT_ENGINE||'chromium'){
  const base={headless:true,timeout:25000};
  if(engine==='chromium')return chromium.launch({...base,...(process.env.APP_AUDIT_CHROMIUM_PATH?{executablePath:process.env.APP_AUDIT_CHROMIUM_PATH}:{}),args:['--no-sandbox']});

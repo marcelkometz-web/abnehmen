@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
-import {writeFile} from 'node:fs/promises';
-import {launch,fixture,ORIGIN,geometry} from './browser-helper.mjs';
+import {launch,fixture,ORIGIN,geometry,writeReport} from './browser-helper.mjs';
 const engine=process.env.AUDIT_ENGINE||'chromium',browser=await launch(engine),f=await fixture(browser),{page}=f;
 try{
  await page.clock.install({time:new Date('2026-11-02T12:00:00Z')});await page.goto(ORIGIN+'/rezepte/ei.html');await page.getByRole('button',{name:'Timer starten',exact:true}).waitFor();assert.equal(await page.locator('html').getAttribute('lang'),'de');assert.equal((await page.locator('body').innerText()).includes('Laborgeprüft'),false);
@@ -15,5 +14,7 @@ try{
  const inputs=page.locator('input[type="range"]');await inputs.last().fill('1000');await inputs.last().dispatchEvent('input');assert.match(await page.getByRole('button',{name:/Meereshöhe & Siedepunkt/}).innerText(),/1000 m/);
  const prevented=await page.evaluate(()=>{const a=document.createElement('a');a.href='https://example.invalid/';a.textContent='Testlink';document.body.append(a);let prevented=null;a.addEventListener('click',e=>{prevented=e.defaultPrevented;e.preventDefault();});a.click();a.remove();return prevented;});assert.equal(prevented,false);
  const layouts=[];for(const viewport of [{width:320,height:568},{width:390,height:844},{width:844,height:390},{width:1280,height:900}]){await page.setViewportSize(viewport);const g=await geometry(page);assert.ok(g.bodyWidth<=viewport.width+1);layouts.push({viewport,bodyWidth:g.bodyWidth});}
- assert.deepEqual(f.missing,[]);assert.deepEqual(f.pageErrors,[]);assert.deepEqual(await page.evaluate(()=>__audit.errors),[]);assert.deepEqual(await page.evaluate(()=>__audit.rejections),[]);const result={engine,checks:['60-second background time jump caught up','pause excludes ten minutes','resume and plus/minus ten seconds','reset','altitude summary follows actual input','obsolete link interceptor absent','German page/no missing fonts','320/390/844/1280 geometry'],layouts};await writeFile(`/workspace/reports/recipe-egg-${engine}-2026-11-02.json`,JSON.stringify(result,null,2));console.log(JSON.stringify(result));
+ assert.deepEqual(f.missing,[]);assert.deepEqual(f.pageErrors,[]);assert.deepEqual(await page.evaluate(()=>__audit.errors),[]);assert.deepEqual(await page.evaluate(()=>__audit.rejections),[]);const result={engine,checks:['60-second background time jump caught up','pause excludes ten minutes','resume and plus/minus ten seconds','reset','altitude summary follows actual input','obsolete link interceptor absent','German page/no missing fonts','320/390/844/1280 geometry'],layouts};
+ await writeReport(`recipe-egg-${engine}-2026-11-02.json`, result);
+ console.log(JSON.stringify(result));
 }finally{await f.close();await browser.close();}

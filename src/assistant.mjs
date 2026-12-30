@@ -71,7 +71,7 @@ export class Assistant {
       for (const item of [...messages.data].reverse()) {
         const bubble = text('article', '', `chat-bubble ${item.role}`);
         const value=item.role==='assistant'?readAssistantContent(item.content):{text:item.content,evidence:null};
-        bubble.append(text('small', item.role === 'user' ? 'Ihr' : 'ChatGPT'), text('p', value.text));
+        bubble.append(text('small', item.role === 'user' ? 'Ihr' : 'KI-Begleiter'), text('p', value.text));
         if(item.role==='assistant')bubble.append(evidencePanel(value.evidence));history.append(bubble);
       }
       history.scrollTop = atBottom ? history.scrollHeight : scroll; this.historySignature = signature;
@@ -117,7 +117,7 @@ export class Assistant {
       if (result.data?.warning) status += ' ' + result.data.warning;
       // Keep the verified result visible even if the response arrived after a failed chat-history write.
       if (result.data?.reply && ![...$('ai-history').querySelectorAll('p')].some(p => p.textContent === result.data.reply)) {
-        const bubble = text('article', '', 'chat-bubble assistant'); bubble.append(text('small', 'ChatGPT'), text('p', result.data.reply),evidencePanel(result.data.evidence)); $('ai-history').append(bubble);
+        const bubble = text('article', '', 'chat-bubble assistant'); bubble.append(text('small', 'KI-Begleiter'), text('p', result.data.reply),evidencePanel(result.data.evidence)); $('ai-history').append(bubble);
       }
       this.setError(status.trim()); $('ai-history').scrollTop = $('ai-history').scrollHeight;
       return result.data;
