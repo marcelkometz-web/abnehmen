@@ -37,12 +37,13 @@
  if(!ownApp)return;
  const timeline=createHistory(),frameStates=new Map(),frameEverReady=new Set(),pendingRequests=new Map(),queuedCommands=new Map(),completedCommands=new Map();
  let adapter=null,activeApp=ownApp,ownState={app:ownApp,page:DEFAULTS[ownApp],ready:hub,busy:false,dialog:false},hasBeenReady=hub;
- let requestCounter=0,processingCommand=false,activeCommand=null,replaying=false,replayTarget=null,toolbar,backButton,homeButton,forwardButton,historyButton,logoutButton,historyDialog,historyList,status,observerFrame,localDialog=false,localBusy=false,lastSent='';
+ let requestCounter=0,processingCommand=false,activeCommand=null,replaying=false,replayTarget=null,toolbar,backButton,homeButton,forwardButton,historyButton,refreshButton,logoutButton,historyDialog,historyList,status,observerFrame,localDialog=false,localBusy=false,lastSent='';
+ let refreshing=false;
  timeline.reset({app:ownApp,page:DEFAULTS[ownApp]});
  const frameFor=app=>[...document.querySelectorAll('#frame-host iframe')].find(frame=>frame.name==='unser-zuhause-'+app);
  const currentRoute=()=>hub?(activeApp==='home'?{app:'home',page:'home'}:{app:activeApp,page:frameStates.get(activeApp)?.page||DEFAULTS[activeApp]}):{app:ownApp,page:ownState.page};
  const activeState=()=>hub&&activeApp!=='home'?(frameStates.get(activeApp)||{ready:false,busy:false,dialog:false}):ownState;
- const blocked=()=>replaying||localBusy||activeState().busy||Boolean(window.ramonaSessionActions?.pending);
+ const blocked=()=>replaying||refreshing||localBusy||activeState().busy||Boolean(window.ramonaSessionActions?.pending);
  function announce(message){if(status){status.textContent=message;status.hidden=!message;}}
  function postState(force=false){
   if(!framed)return;
@@ -110,9 +111,39 @@
   if(framed){postState();processCommands();}
   else recordCurrent();
  }
+ async function refreshLocal(){
+  if(!adapter?.refresh||!ownState.ready||blocked()||localDialog)return false;
+  refreshing=true;render();
+  try{return await adapter.refresh()===true;}
+  catch{return false;}
+  finally{refreshing=false;render();}
+ }
+ function refreshTarget(){
+  if(!hub)return adapter?.refresh?refreshLocal:null;
+  if(activeApp!=='rezepte')return null;
+  try{
+   const child=frameFor(activeApp)?.contentWindow;
+   return child?.location.origin===origin&&child.appNavigation?.canRefresh?.()?child.appNavigation.refresh:null;
+  }catch{return null;}
+ }
+ async function refreshCurrent(){
+  if(blocked()||localDialog||activeState().dialog||!activeState().ready)return;
+  const refresh=refreshTarget();
+  if(!refresh)return;
+  const route=currentRoute();
+  announce('Rezepte werden aktualisiert …');
+  if(hub){refreshing=true;render();}
+  try{
+   const ok=await refresh();
+   if(!same(currentRoute(),route)||!activeState().ready){announce('');return;}
+   const message=ok?'Rezepte aktualisiert.':'Die Rezepte konnten gerade nicht aktualisiert werden. Bitte versuche es erneut.';
+   announce(message);
+   setTimeout(()=>{if(status?.textContent===message)announce('');},4500);
+  }finally{if(hub){refreshing=false;render();}}
+ }
  const api=Object.freeze({
-  register(value){if(!value||typeof value.navigate!=='function'||(hub?value.app!=='hub':value.app!==ownApp))return false;adapter={navigate:value.navigate};if(framed){postState(true);processCommands();}render();return true;},
-  report,reset,
+  register(value){if(!value||typeof value.navigate!=='function'||(hub?value.app!=='hub':value.app!==ownApp))return false;adapter={navigate:value.navigate,refresh:typeof value.refresh==='function'?value.refresh:null};if(framed){postState(true);processCommands();}render();return true;},
+  report,reset,refresh:refreshLocal,canRefresh:()=>Boolean(adapter?.refresh),
   area(app){if(!hub||!Object.hasOwn(DEFAULTS,app))return false;activeApp=app;if(replayTarget&&replayTarget.app!==app)cancelRequests();recordCurrent();return true;},
   requestPage
  });
@@ -156,6 +187,9 @@
   toolbar.hidden=Boolean(localDialog||activeState().dialog||historyDialog?.open||keyboard);
   backButton.disabled=busy||snapshot.cursor<=0;forwardButton.disabled=busy||snapshot.cursor<0||snapshot.cursor>=snapshot.entries.length-1;
   logoutButton.hidden=!window.ramonaSessionActions?.hasSession();logoutButton.disabled=busy;
+  const showRefresh=Boolean(activeState().ready&&refreshTarget());
+  refreshButton.hidden=!showRefresh;refreshButton.disabled=busy;
+  document.documentElement.classList.toggle('has-navigation-refresh',showRefresh);
   const home={app:hub?'home':ownApp,page:DEFAULTS[hub?'home':ownApp]};homeButton.disabled=busy||same(currentRoute(),home);historyButton.disabled=busy||snapshot.entries.length<2;
   backButton.title=snapshot.cursor>0?'Zurück zu '+ROUTES[snapshot.entries[snapshot.cursor-1].app][snapshot.entries[snapshot.cursor-1].page]:'Keine vorherige App-Seite';
   forwardButton.title=snapshot.cursor>=0&&snapshot.cursor<snapshot.entries.length-1?'Vorwärts zu '+ROUTES[snapshot.entries[snapshot.cursor+1].app][snapshot.entries[snapshot.cursor+1].page]:'Keine nächste App-Seite';
@@ -181,10 +215,11 @@
    document.documentElement.classList.add('has-floating-navigation');document.documentElement.dataset.navigationHost=hub?'hub':'standalone';
    toolbar=element('nav',undefined,'app-floating-navigation');toolbar.id='app-floating-navigation';toolbar.setAttribute('aria-label','Schnelle Seitennavigation');
    backButton=makeButton('app-nav-back','←','Zurück');homeButton=makeButton('app-nav-home','⌂','Start');forwardButton=makeButton('app-nav-forward','→','Vorwärts');historyButton=makeButton('app-nav-history','☷','Verlauf');
+   refreshButton=makeButton('app-nav-refresh','↻','Aktualisieren');refreshButton.setAttribute('aria-label','Rezepte aktualisieren');refreshButton.addEventListener('click',refreshCurrent);
    logoutButton=makeButton('app-nav-logout','⇥','Abmelden');logoutButton.title='Aus allen Apps in diesem Browser abmelden';logoutButton.setAttribute('aria-label',logoutButton.title);logoutButton.addEventListener('click',()=>window.ramonaSessionActions?.logout());
    homeButton.setAttribute('aria-label',hub?'Gemeinsame Startseite öffnen':'Startseite dieser App öffnen');historyButton.setAttribute('aria-label','Seitenverlauf öffnen und mehrere Seiten überspringen');
    backButton.addEventListener('click',()=>{const snapshot=timeline.snapshot(),index=snapshot.cursor-1;navigate(timeline.get(index),index);});forwardButton.addEventListener('click',()=>{const snapshot=timeline.snapshot(),index=snapshot.cursor+1;navigate(timeline.get(index),index);});
-   homeButton.addEventListener('click',()=>navigate({app:hub?'home':ownApp,page:DEFAULTS[hub?'home':ownApp]}));historyButton.addEventListener('click',openHistory);toolbar.append(backButton,homeButton,forwardButton,historyButton,logoutButton);
+   homeButton.addEventListener('click',()=>navigate({app:hub?'home':ownApp,page:DEFAULTS[hub?'home':ownApp]}));historyButton.addEventListener('click',openHistory);toolbar.append(backButton,homeButton,forwardButton,historyButton,refreshButton,logoutButton);
    status=element('p',undefined,'app-navigation-status');status.id='app-navigation-status';status.setAttribute('role','status');status.setAttribute('aria-live','polite');status.hidden=true;
    historyDialog=element('dialog',undefined,'app-navigation-history');historyDialog.id='app-navigation-history';historyDialog.dataset.appNavigationDialog='true';historyDialog.setAttribute('aria-labelledby','app-nav-history-title');
    const header=element('div',undefined,'app-nav-history-header'),title=element('h2','Deine besuchten Seiten');title.id='app-nav-history-title';const close=element('button','Schließen','app-nav-close');close.id='app-nav-close-history';close.type='button';close.addEventListener('click',()=>historyDialog.close());header.append(title,close);
